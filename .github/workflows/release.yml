@@ -1,0 +1,37 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Pack extension (zip)
+        run: |
+          zip -r "riassumi-youtube-gemini-${GITHUB_REF_NAME}.zip" \
+            manifest.json \
+            background.js \
+            content.js \
+            offscreen.html \
+            offscreen.js \
+            icona.png \
+            README.md
+          unzip -l "riassumi-youtube-gemini-${GITHUB_REF_NAME}.zip"
+
+      - name: Crea la release GitHub con lo zip allegato
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            "riassumi-youtube-gemini-${GITHUB_REF_NAME}.zip" \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes
