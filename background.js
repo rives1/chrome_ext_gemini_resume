@@ -16,12 +16,16 @@ chrome.runtime.onInstalled.addListener(() => {
 // ("Riassumi il video con Gemini"); negli altri casi mostra entrambe come prima.
 // (onContextMenu richiede Chrome 114+: se manca, il menu resta con entrambe le voci)
 if (chrome.contextMenus.onContextMenu) {
+  console.log("onContextMenu disponibile: menu dinamico ATTIVO");
   chrome.contextMenus.onContextMenu.addListener((info) => {
     const suVideoOLink = Boolean(info.linkUrl || info.srcUrl || info.mediaType);
+    console.log("onContextMenu:", { linkUrl: info.linkUrl, srcUrl: info.srcUrl, mediaType: info.mediaType, nascondoCopiato: suVideoOLink });
     chrome.contextMenus
       .update("riassumi-link-copiato", { visible: !suVideoOLink })
-      .catch(() => {});
+      .catch((e) => console.error("update menu fallito:", e));
   });
+} else {
+  console.log("onContextMenu NON disponibile (Chrome vecchio?): menu statico con entrambe le voci");
 }
 
 const URL_REGEX = /https?:\/\/[^\s"'<>]+/i;
