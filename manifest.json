@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Riassumi YouTube con Gemini",
+  "version": "0.1.0",
+  "description": "Tasto destro su un link YouTube selezionato -> apre Gemini e chiede il riassunto del video usando il tuo account Google.",
+  "icons": { "128": "icona.png" },
+  "permissions": ["contextMenus", "storage", "offscreen", "clipboardRead", "notifications"],
+  "host_permissions": ["https://gemini.google.com/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://gemini.google.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
