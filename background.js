@@ -1,62 +1,34 @@
-// Crea la voce di menu al click destro
+// Crea un'unica voce di menu: il comportamento dipende da cosa clicchi.
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({
     id: "riassumi-con-gemini",
     title: "Riassumi il video con Gemini",
-    contexts: ["selection", "link"]
-  });
-  chrome.contextMenus.create({
-    id: "riassumi-link-copiato",
-    title: "Riassumi link copiato con Gemini",
-    contexts: ["page", "selection", "link", "editable"]
+    contexts: ["selection", "link", "page", "video", "audio", "editable"]
   });
 });
 
-// Se il clic destro avviene su un video o su un link, mostra UNA sola voce
-// ("Riassumi il video con Gemini"); negli altri casi mostra entrambe come prima.
-// (onContextMenu richiede Chrome 114+: se manca, il menu resta con entrambe le voci)
-if (chrome.contextMenus.onContextMenu) {
-  console.log("onContextMenu disponibile: menu dinamico ATTIVO");
-  chrome.contextMenus.onContextMenu.addListener((info) => {
-    const suVideoOLink = Boolean(info.linkUrl || info.srcUrl || info.mediaType);
-    console.log("onContextMenu:", { linkUrl: info.linkUrl, srcUrl: info.srcUrl, mediaType: info.mediaType, nascondoCopiato: suVideoOLink });
-    chrome.contextMenus
-      .update("riassumi-link-copiato", { visible: !suVideoOLink })
-      .catch((e) => console.error("update menu fallito:", e));
-  });
-} else {
-  console.log("onContextMenu NON disponibile (Chrome vecchio?): menu statico con entrambe le voci");
-}
-
 const URL_REGEX = /https?:\/\/[^\s"'<>]+/i;
 
-// Estrae l'URL (YouTube o generico) dal link cliccato o dal testo selezionato
-function estraiUrl(info) {
-  const candidati = [info.linkUrl, info.selectionText].filter(Boolean);
-  for (const testo of candidati) {
-    const match = testo.match(URL_REGEX);
-    if (match) return match[0];
-  }
-  return null;
+// Estrae il primo URL da un testo
+function primoUrl(testo) {
+  if (!testo) return null;
+  const match = testo.match(URL_REGEX);
+  return match ? match[0] : null;
 }
 
-// Estrae il testo selezionato "libero" (escluso l'URL), da usare come input
-// aggiuntivo per la richiesta (es. una domanda o una traccia di riassunto)
-function estraiTestoSelezionato(info) {
-  if (!info.selectionText) return null;
-  const testo = info.selectionText
-    .replace(URL_REGEX, "")
-    .replace(/\s+/g, " ")
-    .trim();
-  return testo.length > 0 ? testo : null;
+// Estrae il testo "libero" (escluso l'URL) da una selezione
+function testoLibero(testo) {
+  if (!testo) return null;
+  const pulito = testo.replace(URL_REGEX, "").replace(/\s+/g, " ").trim();
+  return pulito.length > 0 ? pulito : null;
 }
 
-// Costruisce il prompt finale combinando link e testo selezionato
-function costruisciPrompt(url, testoSelezionato) {
-  if (testoSelezionato) {
+// Costruisce il prompt finale combinando link e testo di supporto
+function costruisciPrompt(url, testoDiSupporto) {
+  if (testoDiSupporto) {
     return (
       "Riguardo a questo video YouTube: " + url + "\n" +
-      "Tieni conto di questo testo selezionato: \"" + testoSelezionato + "\"\n" +
+      "Tieni conto di questo testo: \"" + testoDiSupporto + "\"\n" +
       "Chiedi a Gemini di riassumere il contenuto del video in italiano, " +
       "soffermandosi anche sul testo indicato."
     );
@@ -68,8 +40,8 @@ function costruisciPrompt(url, testoSelezionato) {
 }
 
 // Apre Gemini con il prompt salvato
-async function apriGemini(url, testoSelezionato) {
-  const prompt = costruisciPrompt(url, testoSelezionato);
+async function apriGemini(url, testoDiSupporto) {
+  const prompt = costruisciPrompt(url, testoDiSupporto);
   await chrome.storage.local.set({
     geminiPrompt: prompt,
     geminiPromptTime: Date.now()
@@ -78,11 +50,8 @@ async function apriGemini(url, testoSelezionato) {
 }
 
 // ---- Lettura degli appunti tramite documento offscreen ----
-// I service worker non possono leggere gli appunti direttamente:
-// si usa un documento offscreen con l'API Clipboard.
 
 async function leggiAppunti() {
-  // Creare (o riutilizzare) il documento offscreen
   try {
     await chrome.offscreen.createDocument({
       url: "offscreen.html",
@@ -93,11 +62,10 @@ async function leggiAppunti() {
     // "Only a single offscreen document may be created" = gia presente, ok
     if (!String(e.message).includes("single offscreen")) throw e;
   }
-  // Chiede al documento offscreen di leggere gli appunti
   return chrome.runtime.sendMessage({ type: "leggi-appunti" });
 }
 
-// Mostra una notifica di feedback all'utente
+// Notifica di feedback all'utente
 function notifica(titolo, messaggio) {
   chrome.notifications.create({
     type: "basic",
@@ -107,14 +75,38 @@ function notifica(titolo, messaggio) {
   });
 }
 
-chrome.contextMenus.onClicked.addListener(async (info) => {
-  if (info.menuItemId === "riassumi-con-gemini") {
-    const url = estraiUrl(info);
-    if (!url) return;
-    const testo = estraiTestoSelezionato(info);
-    await apriGemini(url, testo);
+chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+  if (info.menuItemId !== "riassumi-con-gemini") return;
 
-  } else if (info.menuItemId === "riassumi-link-copiato") {
+  let url = null;
+  let testoDiSupporto = null;
+
+  // 1) Clic destro su un link
+  if (info.linkUrl) {
+    url = info.linkUrl;
+    testoDiSupporto = testoLibero(info.selectionText);
+  }
+
+  // 2) Clic destro su un video/audio incorporato
+  if (!url && info.srcUrl) {
+    if (info.srcUrl.startsWith("blob:")) {
+      // YouTube: il sorgente e' un blob non Utilizzabile, usa la pagina
+      if (tab && tab.url && tab.url.includes("youtube.com/watch")) {
+        url = tab.url;
+      }
+    } else {
+      url = info.srcUrl;
+    }
+  }
+
+  // 3) Clic destro su testo selezionato
+  if (!url && info.selectionText) {
+    url = primoUrl(info.selectionText);
+    testoDiSupporto = testoLibero(info.selectionText);
+  }
+
+  // 4) Nessun link: prova a leggere dagli appunti
+  if (!url) {
     let testoAppunti = "";
     try {
       const risposta = await leggiAppunti();
@@ -124,14 +116,13 @@ chrome.contextMenus.onClicked.addListener(async (info) => {
       notifica("Riassumi con Gemini", "Impossibile leggere gli appunti: " + e.message);
       return;
     }
-    const match = testoAppunti.match(URL_REGEX);
-    if (!match) {
-      notifica("Riassumi con Gemini", "Negli appunti non c'è nessun link.");
+    url = primoUrl(testoAppunti);
+    if (!url) {
+      notifica("Riassumi con Gemini", "Nessun link trovato: seleziona un link, cliccali col destro, oppure copialo prima.");
       return;
     }
-    const url = match[0];
-    // Se negli appunti c'è altro testo oltre all'URL, lo usa come input
-    const resto = testoAppunti.replace(URL_REGEX, "").replace(/\s+/g, " ").trim();
-    await apriGemini(url, resto || null);
+    testoDiSupporto = testoLibero(testoAppunti);
   }
+
+  await apriGemini(url, testoDiSupporto);
 });

@@ -33,23 +33,19 @@ il video soffermandosi anche sul testo indicato.
 Esempio: seleziona `https://youtu.be/abc123 quali sono i punti chiave della tesi?`
 → Gemini riceverà il link + la domanda.
 
-### Menu contestuale intelligente
+### Una sola voce di menu, comportamento intelligente
 
-- Se fai clic destro **su un video o su un link** appare una sola voce:
-  **"Riassumi il video con Gemini"**
-- Se fai clic destro **altrove** (testo generico, pagina) appaiono entrambe le voci
+C'è un'unica voce: **"Riassumi il video con Gemini"**. Cosa fa dipende da dove clicchi:
 
-### Riassumi link copiato con Gemini
+| Clic destro su... | Cosa succede |
+|---|---|
+| Un **link** a un video | Riassume quel link (il testo selezionato, se c'è, viene usato come input aggiuntivo) |
+| Un **video** incorporato (es. player YouTube) | Usa la pagina del video (es. `youtube.com/watch?...`) |
+| Del **testo** contenente un link | Risume il link trovato nel testo |
+| Qualsiasi **altra parte** della pagina | Legge il link dagli **appunti** (se hai copiato un link, es. da WhatsApp) |
 
-Se hai **copiato un link** (es. da WhatsApp, un'email, un documento) puoi:
-
-1. Fare clic destro in una pagina qualsiasi
-2. Scegliere **"Riassumi link copiato con Gemini"**
-
-L'addon legge il link dagli appunti e apre Gemini con la richiesta di riassunto.
-Se negli appunti c'è anche altro testo oltre al link, viene usato come input
-aggiuntivo. Al primo utilizzo Chrome può chiedere il permesso di lettura
-appunti: conferma.
+Al primo utilizzo della lettura appunti, Chrome può chiedere il permesso: conferma.
+Se non trova nessun link da nessuna parte, mostra una notifica.
 
 ## Note
 
