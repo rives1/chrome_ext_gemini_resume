@@ -12,6 +12,15 @@ chrome.runtime.onInstalled.addListener(() => {
   });
 });
 
+// Se il clic destro avviene su un video o su un link, mostra UNA sola voce
+// ("Riassumi il video con Gemini"); negli altri casi mostra entrambe come prima.
+chrome.contextMenus.onContextMenu.addListener((info) => {
+  const suVideoOLink = Boolean(info.linkUrl || info.srcUrl || info.mediaType);
+  chrome.contextMenus
+    .update("riassumi-link-copiato", { visible: !suVideoOLink })
+    .catch(() => {});
+});
+
 const URL_REGEX = /https?:\/\/[^\s"'<>]+/i;
 
 // Estrae l'URL (YouTube o generico) dal link cliccato o dal testo selezionato

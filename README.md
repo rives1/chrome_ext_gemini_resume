@@ -33,6 +33,12 @@ il video soffermandosi anche sul testo indicato.
 Esempio: seleziona `https://youtu.be/abc123 quali sono i punti chiave della tesi?`
 → Gemini riceverà il link + la domanda.
 
+### Menu contestuale intelligente
+
+- Se fai clic destro **su un video o su un link** appare una sola voce:
+  **"Riassumi il video con Gemini"**
+- Se fai clic destro **altrove** (testo generico, pagina) appaiono entrambe le voci
+
 ### Riassumi link copiato con Gemini
 
 Se hai **copiato un link** (es. da WhatsApp, un'email, un documento) puoi:
